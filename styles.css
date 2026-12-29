@@ -10,7 +10,7 @@
     --paper-3: #eceef1;
     --accent: #4c5fd7;
     --accent-dark: #3d4ebe;
-    --accent-mid: #57619f;
+    --accent-mid: #4f5aa8;
     --accent-tint: #edeffa;
     --line: #e3e6ea;
     --line-bold: #9aa1a9;
@@ -168,8 +168,9 @@ h2 {
     font-variant-numeric: tabular-nums;
 }
 .mk.hs { color: var(--accent-dark); font-weight: 700; }
-/* pending resolve: still a primary mark, but a deduced neighbour kills it */
-.mk.sec { color: var(--accent-mid); }
+/* pending resolve: still a primary mark, but a deduced neighbour kills it —
+   struck through, the way a pencil solver crosses out a dead candidate */
+.mk.sec { color: var(--accent-mid); text-decoration: line-through; }
 
 /* stamp feedback */
 @keyframes stampPulse {
@@ -318,7 +319,7 @@ h2 {
 .pline .why { color: var(--ink-soft); }
 .pline.fit .d { color: var(--accent-dark); font-weight: 700; }
 .pline.fit .why { color: var(--ink); }
-.pline.sec .d { color: var(--accent-mid); }
+.pline.sec .d { color: var(--accent-mid); text-decoration: line-through; }
 .pline .note { color: var(--accent-dark); font-weight: 600; }
 
 /* ---------- footer ---------- */

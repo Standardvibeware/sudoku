@@ -1,0 +1,455 @@
+/* Sudoku · Standard Vibeware
+   Board model: vals[81] (0 = empty), origin[81] (0 empty, 1 user clue, 2 solver fill).
+   Pencil marks are recomputed from scratch after every change; the panel explains them. */
+
+(function () {
+"use strict";
+
+/* ---------- geometry ---------- */
+
+const ROWS = [], COLS = [], BOXES = [];
+for (let k = 0; k < 9; k++) { ROWS.push([]); COLS.push([]); BOXES.push([]); }
+for (let i = 0; i < 81; i++) {
+    const r = Math.floor(i / 9), c = i % 9;
+    ROWS[r].push(i);
+    COLS[c].push(i);
+    BOXES[Math.floor(r / 3) * 3 + Math.floor(c / 3)].push(i);
+}
+const PEERS = [];
+for (let i = 0; i < 81; i++) {
+    const r = Math.floor(i / 9), c = i % 9, b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+    PEERS.push([...new Set([...ROWS[r], ...COLS[c], ...BOXES[b]])].filter(j => j !== i));
+}
+const rowOf = i => Math.floor(i / 9);
+const colOf = i => i % 9;
+const boxOf = i => Math.floor(rowOf(i) / 3) * 3 + Math.floor(colOf(i) / 3);
+const coord = i => "r" + (rowOf(i) + 1) + "c" + (colOf(i) + 1);
+const UNIT_NAMES = ["row", "column", "box"];
+const unitsOf = i => [ROWS[rowOf(i)], COLS[colOf(i)], BOXES[boxOf(i)]];
+
+const EXAMPLE = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+const STORE_KEY = "sv-sudoku-board";
+
+/* ---------- state ---------- */
+
+let vals = new Array(81).fill(0);
+let origin = new Array(81).fill(0);   // 0 empty · 1 user clue · 2 solver
+let CAND = [];                        // per empty cell: array of digits still possible
+let HS = new Set();                   // i*10+d for naked/hidden singles (accent marks)
+let CONFLICT = new Set();             // indices involved in a duplicate
+let armed = false;                    // stamp-by-clicking mode
+let hoverIdx = null, focusIdx = null;
+
+/* ---------- dom ---------- */
+
+const grid = document.getElementById("grid");
+const statusEl = document.getElementById("status");
+const panel = document.getElementById("panel");
+const palette = document.getElementById("palette");
+const grip = document.getElementById("grip");
+const palInputs = [...document.querySelectorAll("#palGrid input")];
+const armBtn = document.getElementById("armBtn");
+const armedNote = document.getElementById("armedNote");
+const palClear = document.getElementById("palClear");
+const solveBtn = document.getElementById("solveBtn");
+const clearBtn = document.getElementById("clearBtn");
+const exampleBtn = document.getElementById("exampleBtn");
+
+const cellEls = [];
+for (let i = 0; i < 81; i++) {
+    const el = document.createElement("div");
+    el.className = "cell";
+    el.dataset.i = i;
+    el.setAttribute("role", "gridcell");
+    el.tabIndex = i === 0 ? 0 : -1;
+    const r = rowOf(i), c = colOf(i);
+    if (c % 3 === 2 && c !== 8) el.classList.add("brb");
+    if (r % 3 === 2 && r !== 8) el.classList.add("bbb");
+    grid.appendChild(el);
+    cellEls.push(el);
+}
+
+/* ---------- state computation ---------- */
+
+function computeState() {
+    CAND = [];
+    CONFLICT = new Set();
+    for (let i = 0; i < 81; i++) {
+        if (!vals[i]) continue;
+        for (const p of PEERS[i]) if (vals[p] === vals[i]) { CONFLICT.add(i); CONFLICT.add(p); }
+    }
+    for (let i = 0; i < 81; i++) {
+        if (vals[i]) { CAND[i] = []; continue; }
+        const c = [];
+        for (let d = 1; d <= 9; d++) if (!PEERS[i].some(p => vals[p] === d)) c.push(d);
+        CAND[i] = c;
+    }
+    // accent marks: a digit that is this cell's only mark, or has no other home in a unit
+    HS = new Set();
+    for (let i = 0; i < 81; i++) {
+        if (vals[i] || CAND[i].length === 0) continue;
+        if (CAND[i].length === 1) { HS.add(i * 10 + CAND[i][0]); continue; }
+        for (const d of CAND[i]) {
+            const homes = unitsOf(i).filter(u => !u.some(j => j !== i && !vals[j] && CAND[j].includes(d)));
+            if (homes.length) HS.add(i * 10 + d);
+        }
+    }
+}
+
+/* ---------- rendering ---------- */
+
+// The digit this empty cell is forced to by the marks, if any:
+// a lone remaining mark, or a mark with no other home in one of the cell's units.
+function deducedDigit(i) {
+    if (vals[i] || !CAND[i].length) return 0;
+    if (CAND[i].length === 1) return CAND[i][0];
+    let found = 0;
+    for (const d of CAND[i]) {
+        if (HS.has(i * 10 + d)) { if (found) return 0; found = d; }
+    }
+    return found;
+}
+
+function render() {
+    for (let i = 0; i < 81; i++) {
+        const el = cellEls[i], v = vals[i];
+        if (v) {
+            const cls = origin[i] === 2 ? "auto" : "given";
+            el.innerHTML = '<span class="big ' + cls + '">' + v + "</span>";
+        } else {
+            const ded = deducedDigit(i);
+            if (ded) {
+                el.innerHTML = '<span class="big deduced">' + ded + "</span>";
+            } else {
+                let html = "";
+                for (const d of CAND[i]) {
+                    const rr = Math.ceil(d / 3), cc = ((d - 1) % 3) + 1;
+                    html += '<span class="mk' + (HS.has(i * 10 + d) ? " hs" : "") +
+                        '" style="grid-area:' + rr + " / " + cc + '">' + d + "</span>";
+                }
+                el.innerHTML = html ? '<div class="marks">' + html + "</div>" : "";
+            }
+        }
+        el.classList.toggle("conflict", CONFLICT.has(i));
+        el.classList.toggle("solved-cell", origin[i] === 2 && !!v && !CONFLICT.has(i));
+        el.setAttribute("aria-label", ariaFor(i));
+    }
+}
+
+function ariaFor(i) {
+    const base = "Row " + (rowOf(i) + 1) + ", column " + (colOf(i) + 1) + ". ";
+    const v = vals[i];
+    if (v) return base + (origin[i] === 2 ? "Solver filled " : "Clue ") + v + ".";
+    const ded = deducedDigit(i);
+    if (ded) return base + "Single answer " + ded + ".";
+    return base + (CAND[i].length ? "Marks " + CAND[i].join(", ") + "." : "No possible digits.");
+}
+
+function updateStatus() {
+    const filled = vals.filter(Boolean).length;
+    let html = filled + " of 81 filled";
+    if (filled === 81 && !CONFLICT.size) html = '<span class="good">Solved.</span>';
+    else if (CONFLICT.size) html += ' · <span class="err">' + CONFLICT.size + " cell" +
+        (CONFLICT.size > 1 ? "s" : "") + " in conflict</span>";
+    statusEl.innerHTML = html;
+}
+
+function recompute() {
+    computeState();
+    render();
+    updateStatus();
+    refreshInspect();
+    save();
+}
+
+/* ---------- inspection panel + board highlights ---------- */
+
+function reasonsFor(i, d) {
+    const parts = [];
+    unitsOf(i).forEach((u, k) => {
+        const hits = u.filter(j => vals[j] === d);
+        if (hits.length) parts.push(UNIT_NAMES[k] + " " + (k === 2 ? boxOf(i) + 1 : k === 0 ? rowOf(i) + 1 : colOf(i) + 1) +
+            " has " + d + " at " + hits.map(coord).join(", "));
+    });
+    return parts.join(" · ");
+}
+
+function hiddenNotes(i, d) {
+    const homes = unitsOf(i).filter(u => !u.some(j => j !== i && !vals[j] && CAND[j].includes(d)));
+    if (!homes.length) return "";
+    const names = homes.map((u, k) => UNIT_NAMES[k] + " " + (k === 0 ? rowOf(i) + 1 : k === 1 ? colOf(i) + 1 : boxOf(i) + 1));
+    return ' <span class="note">only spot in ' + names.join(", ") + "</span>";
+}
+
+function renderPanel(i) {
+    if (i == null) {
+        panel.innerHTML =
+            '<p class="intro">Pencil marks list the digits that no row, column, or box rule blocks.</p>' +
+            '<p class="intro">Hover or focus an empty cell to see, digit by digit, what blocks the rest.</p>';
+        return;
+    }
+    const v = vals[i];
+    const where = "Row " + (rowOf(i) + 1) + ", column " + (colOf(i) + 1);
+    if (v) {
+        const kind = origin[i] === 2 ? "solver" : "clue";
+        let html = '<p class="where">' + where + " holds " + v + " (" + kind + ").</p>";
+        html += '<p class="intro">Highlighted: its row, column, box, and every other ' + v + ".</p>";
+        if (CONFLICT.has(i)) {
+            const others = PEERS[i].filter(p => vals[p] === v).map(coord).join(", ");
+            html += '<p class="intro"><strong>Conflict:</strong> ' + others + " repeats " + v + ".</p>";
+        }
+        panel.innerHTML = html;
+        return;
+    }
+    const ded = deducedDigit(i);
+    let html;
+    if (ded) html = '<p class="where">' + where + " · resolved: " + ded + "</p>";
+    else html = '<p class="where">' + where + " · " + CAND[i].length + " mark" + (CAND[i].length === 1 ? "" : "s") + "</p>";
+    for (let d = 1; d <= 9; d++) {
+        const fits = CAND[i].includes(d);
+        let why;
+        if (fits) {
+            why = "fits";
+            if (CAND[i].length === 1) why += ' <span class="note">only mark left</span>';
+            else why += hiddenNotes(i, d);
+        } else {
+            why = "blocked · " + reasonsFor(i, d);
+        }
+        html += '<div class="pline ' + (fits ? "fit" : "") + '"><span class="d">' + d + '</span><span class="why">' + why + "</span></div>";
+    }
+    panel.innerHTML = html;
+}
+
+function clearHi() {
+    for (const el of cellEls) el.classList.remove("hl", "same");
+}
+
+function highlightUnits(i) {
+    clearHi();
+    for (const u of unitsOf(i)) for (const j of u) cellEls[j].classList.add("hl");
+    if (vals[i]) for (const j of PEERS[i]) if (vals[j] === vals[i]) cellEls[j].classList.add("same");
+    cellEls[i].classList.add("same");
+}
+
+function refreshInspect() {
+    const i = hoverIdx != null ? hoverIdx : focusIdx;
+    if (i == null) { clearHi(); renderPanel(null); }
+    else { renderPanel(i); highlightUnits(i); }
+}
+
+/* ---------- cell events ---------- */
+
+for (let i = 0; i < 81; i++) {
+    const el = cellEls[i];
+    el.addEventListener("pointerenter", () => { hoverIdx = i; refreshInspect(); });
+    el.addEventListener("pointerleave", () => { if (hoverIdx === i) hoverIdx = null; refreshInspect(); });
+    el.addEventListener("focus", () => {
+        focusIdx = i;
+        for (const c of cellEls) c.tabIndex = -1;
+        el.tabIndex = 0;
+        refreshInspect();
+    });
+    el.addEventListener("blur", () => { if (focusIdx === i) { focusIdx = null; refreshInspect(); } });
+    el.addEventListener("click", () => {
+        if (armed) { stampBox(boxOf(i)); disarm(); return; }
+        el.focus();
+    });
+}
+
+/* ---------- keyboard ---------- */
+
+document.addEventListener("keydown", e => {
+    if (armed && e.key === "Escape") { disarm(); return; }
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) {
+        // arrow navigation inside the stamp palette
+        const k = palInputs.indexOf(t);
+        if (k >= 0 && e.key.startsWith("Arrow")) {
+            const map = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
+            const n = k + map[e.key];
+            if (n >= 0 && n < 9) { palInputs[n].focus(); e.preventDefault(); }
+        }
+        return;
+    }
+    const el = document.activeElement;
+    const i = el && el.classList && el.classList.contains("cell") ? +el.dataset.i : null;
+    if (i == null) return;
+    if (/^[1-9]$/.test(e.key)) { setCell(i, +e.key); e.preventDefault(); }
+    else if (e.key === "0" || e.key === "Backspace" || e.key === "Delete") { setCell(i, 0); e.preventDefault(); }
+    else if (e.key.startsWith("Arrow")) {
+        const map = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
+        const [dr, dc] = map[e.key];
+        const r = Math.min(8, Math.max(0, rowOf(i) + dr));
+        const c = Math.min(8, Math.max(0, colOf(i) + dc));
+        cellEls[r * 9 + c].focus();
+        e.preventDefault();
+    }
+});
+
+function setCell(i, v) {
+    vals[i] = v;
+    origin[i] = v ? 1 : 0;
+    recompute();
+}
+
+/* ---------- stamp palette ---------- */
+
+palInputs.forEach(inp => {
+    inp.addEventListener("input", () => {
+        const clean = inp.value.replace(/\D/g, "").slice(-1);
+        if (inp.value !== clean) inp.value = clean;
+    });
+});
+
+grip.addEventListener("dragstart", e => {
+    e.dataTransfer.setData("text/plain", "sv-stamp");
+    e.dataTransfer.effectAllowed = "copy";
+    try { e.dataTransfer.setDragImage(palette, palette.offsetWidth / 2, palette.offsetHeight / 2); } catch (err) { /* default image is fine */ }
+});
+
+let dropBox = -1;
+function setDropBox(b) {
+    if (b === dropBox) return;
+    if (dropBox >= 0) for (const j of BOXES[dropBox]) cellEls[j].classList.remove("drop-hl");
+    dropBox = b;
+    if (b >= 0) for (const j of BOXES[b]) cellEls[j].classList.add("drop-hl");
+}
+
+grid.addEventListener("dragover", e => {
+    const cell = e.target.closest(".cell");
+    if (!cell) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    setDropBox(boxOf(+cell.dataset.i));
+});
+grid.addEventListener("dragleave", e => {
+    if (!grid.contains(e.relatedTarget)) setDropBox(-1);
+});
+grid.addEventListener("drop", e => {
+    const cell = e.target.closest(".cell");
+    if (!cell) return;
+    e.preventDefault();
+    setDropBox(-1);
+    stampBox(boxOf(+cell.dataset.i));
+});
+document.addEventListener("dragend", () => setDropBox(-1));
+
+function stampBox(b) {
+    for (let k = 0; k < 9; k++) {
+        const j = BOXES[b][k];
+        const v = +palInputs[k].value || 0;
+        vals[j] = v;
+        origin[j] = v ? 1 : 0;
+    }
+    recompute();
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        for (const j of BOXES[b]) {
+            cellEls[j].classList.add("pulse");
+            cellEls[j].addEventListener("animationend", () => cellEls[j].classList.remove("pulse"), { once: true });
+        }
+    }
+}
+
+function arm() {
+    armed = true;
+    palette.classList.add("armed");
+    armBtn.textContent = "Cancel stamping";
+    armedNote.hidden = false;
+}
+function disarm() {
+    armed = false;
+    palette.classList.remove("armed");
+    armBtn.textContent = "Stamp by clicking";
+    armedNote.hidden = true;
+}
+armBtn.addEventListener("click", () => (armed ? disarm() : arm()));
+palClear.addEventListener("click", () => palInputs.forEach(inp => (inp.value = "")));
+
+/* ---------- solver ---------- */
+
+function backtrack(v) {
+    let best = -1, bestC = null;
+    for (let i = 0; i < 81; i++) {
+        if (v[i]) continue;
+        const c = [];
+        for (let d = 1; d <= 9; d++) if (!PEERS[i].some(p => v[p] === d)) c.push(d);
+        if (!c.length) return null;
+        if (!bestC || c.length < bestC.length) { best = i; bestC = c; if (c.length === 1) break; }
+    }
+    if (best < 0) return v;
+    for (const d of bestC) {
+        v[best] = d;
+        const r = backtrack(v);
+        if (r) return r;
+    }
+    v[best] = 0;
+    return null;
+}
+
+solveBtn.addEventListener("click", () => {
+    if (CONFLICT.size) {
+        statusEl.innerHTML = '<span class="err">Fix the red digits first: they repeat in a row, column, or box.</span>';
+        return;
+    }
+    const v = [...vals];
+    const r = backtrack(v);
+    if (!r) {
+        statusEl.innerHTML = '<span class="err">No solution exists for this position.</span>';
+        return;
+    }
+    for (let i = 0; i < 81; i++) if (!vals[i]) { vals[i] = r[i]; origin[i] = 2; }
+    recompute();
+});
+
+/* ---------- clear (two-step) + example ---------- */
+
+let clearArmUntil = 0, clearTimer = null;
+clearBtn.addEventListener("click", () => {
+    if (Date.now() < clearArmUntil) {
+        vals.fill(0); origin.fill(0);
+        clearArmUntil = 0;
+        clearBtn.textContent = "Clear board";
+        clearBtn.classList.remove("warn");
+        recompute();
+    } else {
+        clearArmUntil = Date.now() + 3500;
+        clearBtn.textContent = "Really clear everything?";
+        clearBtn.classList.add("warn");
+        clearTimeout(clearTimer);
+        clearTimer = setTimeout(() => {
+            clearArmUntil = 0;
+            clearBtn.textContent = "Clear board";
+            clearBtn.classList.remove("warn");
+        }, 3600);
+    }
+});
+
+exampleBtn.addEventListener("click", () => {
+    for (let i = 0; i < 81; i++) { vals[i] = +EXAMPLE[i] || 0; origin[i] = vals[i] ? 1 : 0; }
+    recompute();
+});
+
+/* ---------- persistence ---------- */
+
+function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ v: vals, o: origin })); } catch (err) { /* storage unavailable */ }
+}
+function load() {
+    try {
+        const d = JSON.parse(localStorage.getItem(STORE_KEY));
+        if (d && Array.isArray(d.v) && d.v.length === 81 && Array.isArray(d.o) && d.o.length === 81) {
+            vals = d.v.map(n => (+n || 0));
+            origin = d.o.map((n, idx) => (vals[idx] ? (n === 2 ? 2 : 1) : 0));
+            return true;
+        }
+    } catch (err) { /* corrupted or unavailable storage */ }
+    return false;
+}
+
+/* ---------- init ---------- */
+
+if (!load()) renderPanel(null);
+recompute();
+if (!vals.some(Boolean)) renderPanel(null);
+
+})();

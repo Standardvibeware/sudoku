@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku · Standard Vibeware</title>
+<meta name="description" content="A sudoku solver with live pencil marks and the reasoning behind every mark.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap">
+    <p class="kicker"><a href="/">standardvibeware.click</a></p>
+    <h1>Sudoku</h1>
+    <p class="sub">Enter the clues you know, watch the pencil marks narrow, and hover any cell to see
+    the reasoning behind its marks.</p>
+  </div>
+</header>
+
+<main class="wrap layout">
+
+  <section class="board-col" aria-label="Sudoku board">
+    <div class="grid" id="grid" role="grid" aria-label="Sudoku grid, 9 by 9"></div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <p class="legend">
+      <span class="swatch given"></span> clues (you enter these)&nbsp;&nbsp;
+      <span class="lg-deduced">4</span> deduced single answer&nbsp;&nbsp;
+      <span class="swatch auto"></span> solver&nbsp;&nbsp;
+      <span class="swatch mark"></span> pencil marks
+    </p>
+  </section>
+
+  <aside class="side">
+
+    <section class="block" aria-label="Stamp a 3 by 3 box">
+      <h2>Stamp a box</h2>
+      <p class="hint">Type the clues into this 3×3 block, then drag it onto any box of the grid.
+      Blanks stay empty.</p>
+      <div class="stamp">
+        <div class="palette" id="palette">
+          <div class="grip" id="grip" draggable="true" title="Drag onto the grid">
+            <span class="grip-dots" aria-hidden="true"></span> drag onto the grid
+          </div>
+          <div class="pal-grid" id="palGrid">
+            <input inputmode="numeric" maxlength="2" aria-label="stamp row 1 column 1">
+            <input inputmode="numeric" maxlength="2" aria-label="stamp row 1 column 2">
+            <input inputmode="numeric" maxlength="2" aria-label="stamp row 1 column 3">
+            <input inputmode="numeric" maxlength="2" aria-label="stamp row 2 column 1">
+            <input inputmode="numeric" maxlength="2" aria-label="stamp row 2 column 2">
+            <input inputmode="numeric" maxlength="2" aria-label="stamp row 2 column 3">
+            <input inputmode="numeric" maxlength="2" aria-label="stamp row 3 column 1">
+            <input inputmode="numeric" maxlength="2" aria-label="stamp row 3 column 2">
+            <input inputmode="numeric" maxlength="2" aria-label="stamp row 3 column 3">
+          </div>
+        </div>
+        <div class="pal-actions">
+          <button type="button" id="armBtn" class="btn">Stamp by clicking</button>
+          <button type="button" id="palClear" class="btn">Clear block</button>
+        </div>
+        <p class="hint armed-note" id="armedNote" hidden>Now click any box on the grid to stamp it
+        there. Press Escape to cancel.</p>
+      </div>
+    </section>
+
+    <section class="block" aria-label="Actions">
+      <div class="actions">
+        <button type="button" id="solveBtn" class="btn primary">Solve</button>
+        <button type="button" id="clearBtn" class="btn">Clear board</button>
+        <button type="button" id="exampleBtn" class="btn ghost">Load an example puzzle</button>
+      </div>
+    </section>
+
+    <section class="block" aria-label="Mark reasoning">
+      <h2>Why these marks</h2>
+      <div id="panel" class="panel" aria-live="polite"></div>
+    </section>
+
+  </aside>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><a href="https://github.com/Standardvibeware/sudoku">source on GitHub</a> ·
+    also served at <a href="https://standardvibeware.github.io/sudoku/">standardvibeware.github.io/sudoku</a></p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

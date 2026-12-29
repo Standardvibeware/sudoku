@@ -170,7 +170,7 @@ h2 {
 .mk.hs { color: var(--accent-dark); font-weight: 700; }
 /* pending resolve: still a primary mark, but a deduced neighbour kills it —
    struck through, the way a pencil solver crosses out a dead candidate */
-.mk.sec { color: var(--accent-mid); text-decoration: line-through; }
+.mk.sec { color: var(--accent-mid); text-decoration: line-through; text-decoration-thickness: 2px; }
 
 /* stamp feedback */
 @keyframes stampPulse {
@@ -319,7 +319,7 @@ h2 {
 .pline .why { color: var(--ink-soft); }
 .pline.fit .d { color: var(--accent-dark); font-weight: 700; }
 .pline.fit .why { color: var(--ink); }
-.pline.sec .d { color: var(--accent-mid); text-decoration: line-through; }
+.pline.sec .d { color: var(--accent-mid); text-decoration: line-through; text-decoration-thickness: 2px; }
 .pline .note { color: var(--accent-dark); font-weight: 600; }
 
 /* ---------- footer ---------- */

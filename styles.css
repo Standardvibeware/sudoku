@@ -12,6 +12,7 @@
     --accent-dark: #3d4ebe;
     --accent-mid: #4f5aa8;
     --accent-tint: #edeffa;
+    --accent-chip: #d9dff8;
     --line: #e3e6ea;
     --line-bold: #9aa1a9;
     --ok: #2c7a4b;
@@ -169,8 +170,8 @@ h2 {
 }
 .mk.hs { color: var(--accent-dark); font-weight: 700; }
 /* pending resolve: still a primary mark, but a deduced neighbour kills it —
-   struck through, the way a pencil solver crosses out a dead candidate */
-.mk.sec { color: var(--accent-mid); text-decoration: line-through; text-decoration-thickness: 2px; }
+   a pale chip under the digit, which stays legible (a struck "1" reads as "4") */
+.mk.sec { color: var(--accent-mid); background: var(--accent-chip); }
 
 /* stamp feedback */
 @keyframes stampPulse {
@@ -206,7 +207,7 @@ h2 {
 }
 .swatch.given { background: var(--ink); }
 .swatch.auto { background: var(--accent-tint); border-color: var(--accent); }
-.swatch.sec { background: var(--accent-mid); border-color: var(--accent-mid); }
+.swatch.sec { background: var(--accent-chip); border-color: var(--accent-mid); }
 .swatch.mark { background: var(--paper-2); }
 
 /* ---------- stamp palette ---------- */
@@ -319,7 +320,7 @@ h2 {
 .pline .why { color: var(--ink-soft); }
 .pline.fit .d { color: var(--accent-dark); font-weight: 700; }
 .pline.fit .why { color: var(--ink); }
-.pline.sec .d { color: var(--accent-mid); text-decoration: line-through; text-decoration-thickness: 2px; }
+.pline.sec .d { color: var(--accent-mid); background: var(--accent-chip); }
 .pline .note { color: var(--accent-dark); font-weight: 600; }
 
 /* ---------- footer ---------- */

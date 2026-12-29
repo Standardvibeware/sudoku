@@ -34,6 +34,8 @@ const STORE_KEY = "sv-sudoku-board";
 let vals = new Array(81).fill(0);
 let origin = new Array(81).fill(0);   // 0 empty · 1 user clue · 2 solver
 let CAND = [];                        // per empty cell: array of digits still possible
+let CAND2 = [];                       // candidates once deduced cells are also treated as written
+let DEDUCED = [];                     // per empty cell: the digit its marks force, or 0
 let HS = new Set();                   // i*10+d for naked/hidden singles (accent marks)
 let CONFLICT = new Set();             // indices involved in a duplicate
 let hoverIdx = null, focusIdx = null;
@@ -92,6 +94,19 @@ function computeState() {
             if (homes.length) HS.add(i * 10 + d);
         }
     }
+    // second tier: what the marks look like once deduced cells are written in;
+    // a primary mark that vanishes here is pending a resolve
+    DEDUCED = new Array(81).fill(0);
+    for (let i = 0; i < 81; i++) if (!vals[i]) DEDUCED[i] = deducedDigit(i);
+    const v2 = [...vals];
+    for (let i = 0; i < 81; i++) if (DEDUCED[i]) v2[i] = DEDUCED[i];
+    CAND2 = [];
+    for (let i = 0; i < 81; i++) {
+        if (vals[i] || DEDUCED[i]) { CAND2[i] = []; continue; }
+        const c = [];
+        for (let d = 1; d <= 9; d++) if (!PEERS[i].some(p => v2[p] === d)) c.push(d);
+        CAND2[i] = c;
+    }
 }
 
 /* ---------- rendering ---------- */
@@ -121,8 +136,9 @@ function render() {
             } else {
                 let html = "";
                 for (const d of CAND[i]) {
+                    const sec = !CAND2[i].includes(d);
                     const rr = Math.ceil(d / 3), cc = ((d - 1) % 3) + 1;
-                    html += '<span class="mk' + (HS.has(i * 10 + d) ? " hs" : "") +
+                    html += '<span class="mk' + (sec ? " sec" : (HS.has(i * 10 + d) ? " hs" : "")) +
                         '" style="grid-area:' + rr + " / " + cc + '">' + d + "</span>";
                 }
                 el.innerHTML = html ? '<div class="marks">' + html + "</div>" : "";
@@ -165,9 +181,9 @@ function recompute() {
 function reasonsFor(i, d) {
     const parts = [];
     unitsOf(i).forEach((u, k) => {
-        const hits = u.filter(j => vals[j] === d);
+        const hits = u.filter(j => vals[j] === d || (!vals[j] && DEDUCED[j] === d));
         if (hits.length) parts.push(UNIT_NAMES[k] + " " + (k === 2 ? boxOf(i) + 1 : k === 0 ? rowOf(i) + 1 : colOf(i) + 1) +
-            " has " + d + " at " + hits.map(coord).join(", "));
+            " has " + d + " at " + hits.map(j => coord(j) + (vals[j] ? "" : " (resolved)")).join(", "));
     });
     return parts.join(" · ");
 }
@@ -204,16 +220,17 @@ function renderPanel(i) {
     if (ded) html = '<p class="where">' + where + " · resolved: " + ded + "</p>";
     else html = '<p class="where">' + where + " · " + CAND[i].length + " mark" + (CAND[i].length === 1 ? "" : "s") + "</p>";
     for (let d = 1; d <= 9; d++) {
-        const fits = CAND[i].includes(d);
+        const fits = CAND2[i].includes(d);
+        const pending = !fits && CAND[i].includes(d);
         let why;
         if (fits) {
             why = "fits";
             if (CAND[i].length === 1) why += ' <span class="note">only mark left</span>';
             else why += hiddenNotes(i, d);
         } else {
-            why = "blocked · " + reasonsFor(i, d);
+            why = (pending ? "pending resolve · " : "blocked · ") + reasonsFor(i, d);
         }
-        html += '<div class="pline ' + (fits ? "fit" : "") + '"><span class="d">' + d + '</span><span class="why">' + why + "</span></div>";
+        html += '<div class="pline ' + (fits ? "fit" : pending ? "sec" : "") + '"><span class="d">' + d + '</span><span class="why">' + why + "</span></div>";
     }
     panel.innerHTML = html;
 }

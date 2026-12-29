@@ -48,6 +48,7 @@ const palette = document.getElementById("palette");
 const grip = document.getElementById("grip");
 const palInputs = [...document.querySelectorAll("#palGrid input")];
 const palClear = document.getElementById("palClear");
+const finalizeBtn = document.getElementById("finalizeBtn");
 const solveBtn = document.getElementById("solveBtn");
 const clearBtn = document.getElementById("clearBtn");
 const exampleBtn = document.getElementById("exampleBtn");
@@ -365,6 +366,28 @@ function backtrack(v) {
     v[best] = 0;
     return null;
 }
+
+/* write every cell whose marks force a single answer into the board;
+   marks then recompute, so repeated clicks keep resolving new singles */
+finalizeBtn.addEventListener("click", () => {
+    const done = [];
+    for (let i = 0; i < 81; i++) {
+        const d = deducedDigit(i);
+        if (d) { vals[i] = d; origin[i] = 2; done.push(i); }
+    }
+    if (!done.length) {
+        statusEl.innerHTML = 'Nothing is resolved yet: every empty cell still has multiple marks.';
+        return;
+    }
+    recompute();
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        for (const j of done) {
+            cellEls[j].classList.add("pulse");
+            cellEls[j].addEventListener("animationend", () => cellEls[j].classList.remove("pulse"), { once: true });
+        }
+    }
+    statusEl.innerHTML = '<span class="good">Finalized ' + done.length + '.</span> ' + statusEl.innerHTML;
+});
 
 solveBtn.addEventListener("click", () => {
     if (CONFLICT.size) {

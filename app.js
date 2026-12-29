@@ -27,7 +27,6 @@ const coord = i => "r" + (rowOf(i) + 1) + "c" + (colOf(i) + 1);
 const UNIT_NAMES = ["row", "column", "box"];
 const unitsOf = i => [ROWS[rowOf(i)], COLS[colOf(i)], BOXES[boxOf(i)]];
 
-const EXAMPLE = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
 const STORE_KEY = "sv-sudoku-board";
 
 /* ---------- state ---------- */
@@ -52,7 +51,7 @@ const palClear = document.getElementById("palClear");
 const finalizeBtn = document.getElementById("finalizeBtn");
 const solveBtn = document.getElementById("solveBtn");
 const clearBtn = document.getElementById("clearBtn");
-const exampleBtn = document.getElementById("exampleBtn");
+const randomBtn = document.getElementById("randomBtn");
 
 const cellEls = [];
 for (let i = 0; i < 81; i++) {
@@ -436,9 +435,78 @@ clearBtn.addEventListener("click", () => {
     }
 });
 
-exampleBtn.addEventListener("click", () => {
-    for (let i = 0; i < 81; i++) { vals[i] = +EXAMPLE[i] || 0; origin[i] = vals[i] ? 1 : 0; }
+/* ---------- random puzzle generation ---------- */
+
+function shuffled(arr) {
+    const a = [...arr];
+    for (let k = a.length - 1; k > 0; k--) {
+        const j = Math.floor(Math.random() * (k + 1));
+        [a[k], a[j]] = [a[j], a[k]];
+    }
+    return a;
+}
+
+// a complete valid grid: the classic shift pattern, then row/band/column/stack
+// shuffles and a digit remapping — all preserve validity
+function randomSolvedGrid() {
+    const g = new Array(81);
+    for (let r = 0; r < 9; r++)
+        for (let c = 0; c < 9; c++)
+            g[r * 9 + c] = ((3 * (r % 3) + Math.floor(r / 3) + c) % 9) + 1;
+    const rowOrder = shuffled([0, 1, 2]).flatMap(b => shuffled([0, 1, 2]).map(r => b * 3 + r));
+    const colOrder = shuffled([0, 1, 2]).flatMap(b => shuffled([0, 1, 2]).map(c => b * 3 + c));
+    const remap = shuffled([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const out = new Array(81);
+    for (let r = 0; r < 9; r++)
+        for (let c = 0; c < 9; c++)
+            out[r * 9 + c] = remap[g[rowOrder[r] * 9 + colOrder[c]] - 1];
+    return out;
+}
+
+// counts solutions up to `cap` (MRV backtracking with early exit)
+function countSolutions(v, cap) {
+    let count = 0;
+    (function bt() {
+        let best = -1, bestC = null;
+        for (let i = 0; i < 81; i++) {
+            if (v[i]) continue;
+            const c = [];
+            for (let d = 1; d <= 9; d++) if (!PEERS[i].some(p => v[p] === d)) c.push(d);
+            if (!c.length) return;
+            if (!bestC || c.length < bestC.length) { best = i; bestC = c; if (c.length === 1) break; }
+        }
+        if (best < 0) { count++; return; }
+        for (const d of bestC) {
+            v[best] = d;
+            bt();
+            v[best] = 0;
+            if (count >= cap) return;
+        }
+    })();
+    return count;
+}
+
+// remove digits in random order, keeping each removal only while the
+// solution stays unique; lands around 36-41 clues
+function generatePuzzle() {
+    const puzzle = randomSolvedGrid();
+    const target = 36 + Math.floor(Math.random() * 6);
+    let clues = 81;
+    for (const i of shuffled([...Array(81).keys()])) {
+        if (clues <= target) break;
+        const saved = puzzle[i];
+        puzzle[i] = 0;
+        if (countSolutions([...puzzle], 2) === 1) clues--;
+        else puzzle[i] = saved;
+    }
+    return { puzzle, clues };
+}
+
+randomBtn.addEventListener("click", () => {
+    const { puzzle, clues } = generatePuzzle();
+    for (let i = 0; i < 81; i++) { vals[i] = puzzle[i]; origin[i] = puzzle[i] ? 1 : 0; }
     recompute();
+    statusEl.innerHTML = '<span class="good">New puzzle · ' + clues + " clues.</span> " + statusEl.innerHTML;
 });
 
 /* ---------- persistence ---------- */

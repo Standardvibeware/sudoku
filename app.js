@@ -34,8 +34,8 @@ const STORE_KEY = "sv-sudoku-board";
 let vals = new Array(81).fill(0);
 let origin = new Array(81).fill(0);   // 0 empty · 1 user clue · 2 solver
 let CAND = [];                        // per empty cell: array of digits still possible
-let CAND2 = [];                       // candidates once deduced cells are also treated as written
-let DEDUCED = [];                     // per empty cell: the digit its marks force, or 0
+let CAND2 = [];                       // marks that survive the basic singles chain
+let VF = [];                          // shadow board after the singles chain
 let HS = new Set();                   // i*10+d for naked/hidden singles (accent marks)
 let CONFLICT = new Set();             // indices involved in a duplicate
 let hoverIdx = null, focusIdx = null;
@@ -71,6 +71,35 @@ for (let i = 0; i < 81; i++) {
 
 /* ---------- state computation ---------- */
 
+// the board after every naked/hidden single has been resolved (singles only,
+// no guessing) — the endpoint of what the marks can show without committing
+function basicResolve() {
+    const v = [...vals];
+    let changed = true;
+    while (changed) {
+        changed = false;
+        const cand = [];
+        for (let i = 0; i < 81; i++) {
+            if (v[i]) { cand[i] = []; continue; }
+            const c = [];
+            for (let d = 1; d <= 9; d++) if (!PEERS[i].some(p => v[p] === d)) c.push(d);
+            cand[i] = c;
+        }
+        for (let i = 0; i < 81; i++) if (!v[i] && cand[i].length === 1) { v[i] = cand[i][0]; changed = true; }
+        for (let i = 0; i < 81; i++) {
+            if (v[i]) continue;
+            for (const d of cand[i]) {
+                const soleHome = unitsOf(i).some(u => {
+                    const homes = u.filter(j => !v[j] && cand[j].includes(d));
+                    return homes.length === 1 && homes[0] === i;
+                });
+                if (soleHome) { v[i] = d; changed = true; break; }
+            }
+        }
+    }
+    return v;
+}
+
 function computeState() {
     CAND = [];
     CONFLICT = new Set();
@@ -94,17 +123,15 @@ function computeState() {
             if (homes.length) HS.add(i * 10 + d);
         }
     }
-    // second tier: what the marks look like once deduced cells are written in;
-    // a primary mark that vanishes here is pending a resolve
-    DEDUCED = new Array(81).fill(0);
-    for (let i = 0; i < 81; i++) if (!vals[i]) DEDUCED[i] = deducedDigit(i);
-    const v2 = [...vals];
-    for (let i = 0; i < 81; i++) if (DEDUCED[i]) v2[i] = DEDUCED[i];
+    // second tier: run the full singles chain on a shadow board; a mark that
+    // does not survive the chain is pending resolve
+    VF = basicResolve();
     CAND2 = [];
     for (let i = 0; i < 81; i++) {
-        if (vals[i] || DEDUCED[i]) { CAND2[i] = []; continue; }
+        if (vals[i] || deducedDigit(i)) { CAND2[i] = []; continue; }
+        if (VF[i]) { CAND2[i] = [VF[i]]; continue; }
         const c = [];
-        for (let d = 1; d <= 9; d++) if (!PEERS[i].some(p => v2[p] === d)) c.push(d);
+        for (let d = 1; d <= 9; d++) if (!PEERS[i].some(p => VF[p] === d)) c.push(d);
         CAND2[i] = c;
     }
 }
@@ -178,10 +205,10 @@ function recompute() {
 
 /* ---------- inspection panel + board highlights ---------- */
 
-function reasonsFor(i, d) {
+function reasonsFor(i, d, board) {
     const parts = [];
     unitsOf(i).forEach((u, k) => {
-        const hits = u.filter(j => vals[j] === d || (!vals[j] && DEDUCED[j] === d));
+        const hits = u.filter(j => board[j] === d);
         if (hits.length) parts.push(UNIT_NAMES[k] + " " + (k === 2 ? boxOf(i) + 1 : k === 0 ? rowOf(i) + 1 : colOf(i) + 1) +
             " has " + d + " at " + hits.map(j => coord(j) + (vals[j] ? "" : " (resolved)")).join(", "));
     });
@@ -227,8 +254,10 @@ function renderPanel(i) {
             why = "fits";
             if (CAND[i].length === 1) why += ' <span class="note">only mark left</span>';
             else why += hiddenNotes(i, d);
+        } else if (pending) {
+            why = "pending resolve · " + (reasonsFor(i, d, VF) || ("this cell resolves to " + VF[i]));
         } else {
-            why = (pending ? "pending resolve · " : "blocked · ") + reasonsFor(i, d);
+            why = "blocked · " + reasonsFor(i, d, vals);
         }
         html += '<div class="pline ' + (fits ? "fit" : pending ? "sec" : "") + '"><span class="d">' + d + '</span><span class="why">' + why + "</span></div>";
     }

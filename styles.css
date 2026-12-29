@@ -12,7 +12,6 @@
     --accent-dark: #3d4ebe;
     --accent-mid: #4f5aa8;
     --accent-tint: #edeffa;
-    --accent-chip: #d9dff8;
     --line: #e3e6ea;
     --line-bold: #9aa1a9;
     --ok: #2c7a4b;
@@ -170,8 +169,8 @@ h2 {
 }
 .mk.hs { color: var(--accent-dark); font-weight: 700; }
 /* pending resolve: still a primary mark, but a deduced neighbour kills it —
-   a pale chip under the digit, which stays legible (a struck "1" reads as "4") */
-.mk.sec { color: var(--accent-mid); background: var(--accent-chip); }
+   rendered smaller, so dead candidates visibly recede next to live ones */
+.mk.sec { color: var(--accent-mid); font-size: 9.5px; }
 
 /* stamp feedback */
 @keyframes stampPulse {
@@ -207,7 +206,7 @@ h2 {
 }
 .swatch.given { background: var(--ink); }
 .swatch.auto { background: var(--accent-tint); border-color: var(--accent); }
-.swatch.sec { background: var(--accent-chip); border-color: var(--accent-mid); }
+.swatch.sec { background: var(--accent-mid); border-color: var(--accent-mid); width: 9px; height: 9px; }
 .swatch.mark { background: var(--paper-2); }
 
 /* ---------- stamp palette ---------- */
@@ -320,7 +319,7 @@ h2 {
 .pline .why { color: var(--ink-soft); }
 .pline.fit .d { color: var(--accent-dark); font-weight: 700; }
 .pline.fit .why { color: var(--ink); }
-.pline.sec .d { color: var(--accent-mid); background: var(--accent-chip); }
+.pline.sec .d { color: var(--accent-mid); }
 .pline .note { color: var(--accent-dark); font-weight: 600; }
 
 /* ---------- footer ---------- */
@@ -346,5 +345,6 @@ h2 {
     h1 { font-size: 28px; }
     .big { font-size: 18px; }
     .mk { font-size: 8px; }
+    .mk.sec { font-size: 6.5px; }
     .pal-grid input { font-size: 18px; }
 }

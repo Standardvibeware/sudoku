@@ -283,6 +283,14 @@ h2 {
 /* ---------- reasoning panel ---------- */
 
 .panel { font-size: 13.5px; min-height: 120px; }
+
+/* while a cell is targeted the logic replaces the stamp + action blocks */
+.side.inspecting #stampBlock,
+.side.inspecting #actionsBlock { display: none; }
+.panel.inspect { font-size: 14.5px; }
+.panel.inspect .where { font-size: 15px; margin-bottom: 10px; }
+.panel.inspect .pline { grid-template-columns: 24px 1fr; gap: 10px; padding: 5px 0; }
+.panel.inspect .d { font-size: 18px; }
 .panel .where {
     font-weight: 600;
     margin-bottom: 6px;

@@ -42,6 +42,7 @@ let hoverIdx = null, focusIdx = null;
 /* ---------- dom ---------- */
 
 const grid = document.getElementById("grid");
+const side = document.querySelector(".side");
 const statusEl = document.getElementById("status");
 const panel = document.getElementById("panel");
 const palette = document.getElementById("palette");
@@ -231,6 +232,9 @@ function highlightUnits(i) {
 
 function refreshInspect() {
     const i = hoverIdx != null ? hoverIdx : focusIdx;
+    const on = i != null;
+    side.classList.toggle("inspecting", on);
+    panel.classList.toggle("inspect", on);
     if (i == null) { clearHi(); renderPanel(null); }
     else { renderPanel(i); highlightUnits(i); }
 }
@@ -254,6 +258,11 @@ for (let i = 0; i < 81; i++) {
 /* ---------- keyboard ---------- */
 
 document.addEventListener("keydown", e => {
+    // Escape leaves inspection mode so the stamp + buttons come back
+    if (e.key === "Escape") {
+        const el = document.activeElement;
+        if (el && el.classList && el.classList.contains("cell")) { el.blur(); return; }
+    }
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) {
         // arrow navigation inside the stamp palette

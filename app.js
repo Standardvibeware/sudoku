@@ -37,7 +37,6 @@ let origin = new Array(81).fill(0);   // 0 empty · 1 user clue · 2 solver
 let CAND = [];                        // per empty cell: array of digits still possible
 let HS = new Set();                   // i*10+d for naked/hidden singles (accent marks)
 let CONFLICT = new Set();             // indices involved in a duplicate
-let armed = false;                    // stamp-by-clicking mode
 let hoverIdx = null, focusIdx = null;
 
 /* ---------- dom ---------- */
@@ -48,8 +47,6 @@ const panel = document.getElementById("panel");
 const palette = document.getElementById("palette");
 const grip = document.getElementById("grip");
 const palInputs = [...document.querySelectorAll("#palGrid input")];
-const armBtn = document.getElementById("armBtn");
-const armedNote = document.getElementById("armedNote");
 const palClear = document.getElementById("palClear");
 const solveBtn = document.getElementById("solveBtn");
 const clearBtn = document.getElementById("clearBtn");
@@ -250,16 +247,12 @@ for (let i = 0; i < 81; i++) {
         refreshInspect();
     });
     el.addEventListener("blur", () => { if (focusIdx === i) { focusIdx = null; refreshInspect(); } });
-    el.addEventListener("click", () => {
-        if (armed) { stampBox(boxOf(i)); disarm(); return; }
-        el.focus();
-    });
+    el.addEventListener("click", () => el.focus());
 }
 
 /* ---------- keyboard ---------- */
 
 document.addEventListener("keydown", e => {
-    if (armed && e.key === "Escape") { disarm(); return; }
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) {
         // arrow navigation inside the stamp palette
@@ -350,19 +343,6 @@ function stampBox(b) {
     }
 }
 
-function arm() {
-    armed = true;
-    palette.classList.add("armed");
-    armBtn.textContent = "Cancel stamping";
-    armedNote.hidden = false;
-}
-function disarm() {
-    armed = false;
-    palette.classList.remove("armed");
-    armBtn.textContent = "Stamp by clicking";
-    armedNote.hidden = true;
-}
-armBtn.addEventListener("click", () => (armed ? disarm() : arm()));
 palClear.addEventListener("click", () => palInputs.forEach(inp => (inp.value = "")));
 
 /* ---------- solver ---------- */
